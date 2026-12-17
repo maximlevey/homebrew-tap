@@ -1,8 +1,8 @@
 class SetappCli < Formula
   desc "Install and manage Setapp apps from the terminal"
   homepage "https://github.com/maximlevey/setapp-cli"
-  url "https://github.com/maximlevey/setapp-cli/releases/download/v2.2.0/setapp-cli-v2.2.0-macos-universal.tar.gz"
-  sha256 "2b31b2f586ed68103ff870326e1b9a51066c8517c3193e53d7fb0a327a52763a"
+  url "https://github.com/maximlevey/setapp-cli/releases/download/v2.3.0/setapp-cli-v2.3.0-macos-universal.tar.gz"
+  sha256 "0e3dbfa1cbba50cf5bc8904e6d8a3f1eff153c548fa9240b6a0b11966eeb5cfd"
   license "MIT"
 
   livecheck do
