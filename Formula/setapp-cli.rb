@@ -12,22 +12,35 @@ class SetappCli < Formula
 
   depends_on macos: :monterey
 
+  # The agent below is signed by Setapp: changing any file in it would break the signature.
+  skip_clean "libexec"
+
+  # On Setapp 3.53.0 and later, setapp-cli runs the agent from Setapp 3.52.3 while
+  # it installs and removes apps. Keeping it here means `brew uninstall` removes it.
+  resource "setapp-agent" do
+    url "https://dl.devmate.com/com.setapp.DesktopClient/146/1778598233/Setapp-146.zip"
+    mirror "https://s3-us-west-2.amazonaws.com/dl.devmate.com/com.setapp.DesktopClient/146/1778598233/Setapp-146.zip"
+    mirror "https://web.archive.org/web/20261216223833id_/https://dl.devmate.com/com.setapp.DesktopClient/146/1778598233/Setapp-146.zip"
+    sha256 "1f1cf36d9f8cfca27a3f6f59b2932ad02f690f5f53216fca68080ce22dab557e"
+  end
+
   def install
     bin.install "setapp-cli"
+    resource("setapp-agent").stage do
+      agent = Pathname.glob("{,Setapp.app/}Contents/Library/LaunchServices/Setapp.app").first
+      odie "Setapp 3.52.3 does not contain its agent where expected" if agent.nil?
+      (libexec/"sidecar/3.52.3").install agent
+    end
   end
 
   def caveats
-    <<~EOS
-      setapp-cli needs Setapp installed and signed in.
-
-      On Setapp 3.53.0 and later, the first install or remove downloads the
-      agent from Setapp 3.52.3 (about 110 MB) to
-        ~/Library/Application Support/setapp-cli
-      `brew uninstall` leaves that folder; delete it to remove the agent.
-    EOS
+    "setapp-cli needs Setapp installed and signed in."
   end
 
   test do
     assert_match version.to_s, shell_output("#{bin}/setapp-cli --version")
+    agent = libexec/"sidecar/3.52.3/Setapp.app"
+    system "codesign", "--verify", "--deep", "--strict", agent
+    assert_match "TeamIdentifier=MEHY5QF425", shell_output("codesign --display --verbose=2 #{agent} 2>&1")
   end
 end
