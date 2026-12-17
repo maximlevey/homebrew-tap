@@ -1,0 +1,87 @@
+# Homebrew's own tap checks (brew tap-new's template): style and audit of
+# the whole tap on every push and pull request, then, on a pull request,
+# install and test each formula it changes on macOS. Formulae download
+# prebuilt releases, so no bottles are built or published.
+name: Test
+
+on:
+  pull_request:
+
+concurrency:
+  group: test-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash -xeuo pipefail {0}
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/homebrew/brew:main
+    permissions:
+      contents: read
+    steps:
+      - name: Set up Homebrew
+        id: set-up-homebrew
+        uses: Homebrew/actions/setup-homebrew@b5774e604ae5b43db5b6eb59a831cb604f1ce660 # 2026.12.07.1
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - run: brew test-bot --only-cleanup-before
+
+      - run: brew test-bot --only-setup
+
+      - run: brew test-bot --only-tap-syntax
+
+  formulae:
+    if: github.event_name == 'pull_request'
+    needs: syntax
+    runs-on: macos-26
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Set up Homebrew
+        id: set-up-homebrew
+        uses: Homebrew/actions/setup-homebrew@b5774e604ae5b43db5b6eb59a831cb604f1ce660 # 2026.12.07.1
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Cache Homebrew Bundler RubyGems
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.set-up-homebrew.outputs.gems-path }}
+          key: ${{ runner.os }}-rubygems-${{ steps.set-up-homebrew.outputs.gems-hash }}
+          restore-keys: ${{ runner.os }}-rubygems-
+
+      - run: brew test-bot --only-cleanup-before
+
+      - run: brew test-bot --only-setup
+
+      - run: brew test-bot --only-packages-detect
+        id: packages-detect
+
+      - run: |
+          brew test-bot --only-formulae \
+            --testing-formulae="$TESTING_FORMULAE" \
+            --added-formulae="$ADDED_FORMULAE" \
+            --deleted-formulae="$DELETED_FORMULAE"
+        if: steps.packages-detect.outputs.testing_formulae || steps.packages-detect.outputs.deleted_formulae
+        env:
+          TESTING_FORMULAE: ${{ steps.packages-detect.outputs.testing_formulae }}
+          ADDED_FORMULAE: ${{ steps.packages-detect.outputs.added_formulae }}
+          DELETED_FORMULAE: ${{ steps.packages-detect.outputs.deleted_formulae }}
+
+      - run: |
+          brew test-bot --only-casks \
+            --testing-casks="$TESTING_CASKS" \
+            --added-casks="$ADDED_CASKS"
+        if: >-
+          !cancelled() && steps.packages-detect.outcome == 'success' && steps.packages-detect.outputs.testing_casks != ''
+        env:
+          TESTING_CASKS: ${{ steps.packages-detect.outputs.testing_casks }}
+          ADDED_CASKS: ${{ steps.packages-detect.outputs.added_casks }}

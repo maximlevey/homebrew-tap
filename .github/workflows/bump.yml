@@ -1,0 +1,73 @@
+# Moves a formula to a new release. An app's release workflow sends a
+# `bump` repository_dispatch once its release assets are up (see the README);
+# it can also be run by hand. Opens a pull request named the Homebrew way
+# ("<formula> <version>"); the Merge workflow merges it once every check
+# passes.
+name: Bump
+
+on:
+  repository_dispatch:
+    types: [bump]
+  workflow_dispatch:
+    inputs:
+      formula:
+        description: Formula name
+        required: true
+      version:
+        description: Version, without a leading v
+        required: true
+      url:
+        description: Release asset URL
+        required: true
+      sha256:
+        description: SHA-256 of the asset
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: bump-${{ github.event.client_payload.formula || inputs.formula }}
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      FORMULA: ${{ github.event.client_payload.formula || inputs.formula }}
+      VERSION: ${{ github.event.client_payload.version || inputs.version }}
+      URL: ${{ github.event.client_payload.url || inputs.url }}
+      SHA256: ${{ github.event.client_payload.sha256 || inputs.sha256 }}
+      # A personal token, not GITHUB_TOKEN: a pull request opened with
+      # GITHUB_TOKEN would not start the Test workflow.
+      OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+      # Fallback; the 1Password step below replaces it when it is set up.
+      HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+    steps:
+      - name: Load secrets from 1Password
+        if: env.OP_SERVICE_ACCOUNT_TOKEN != ''
+        uses: 1password/load-secrets-action@v4
+        env:
+          HOMEBREW_TAP_TOKEN: op://Homelab/homebrew-tap/tap token/credential
+
+      - uses: actions/checkout@v7
+        with:
+          token: ${{ env.HOMEBREW_TAP_TOKEN }}
+
+      - name: Point the formula at the release
+        run: .resources/scripts/bump.sh "${FORMULA}" "${VERSION}" "${URL}" "${SHA256}"
+
+      - name: Open the pull request
+        env:
+          GH_TOKEN: ${{ env.HOMEBREW_TAP_TOKEN }}
+        run: |
+          branch="bump/${FORMULA}-${VERSION}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "${branch}"
+          git commit -am "${FORMULA} ${VERSION}"
+          git push --force origin "${branch}"
+          gh pr create --base main --head "${branch}" \
+            --title "${FORMULA} ${VERSION}" \
+            --body "Release: ${URL}" ||
+            echo "A pull request for ${branch} is already open."

@@ -1,0 +1,37 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:best-practices"],
+  "timezone": "Australia/Melbourne",
+  "schedule": ["before 6am"],
+  "minimumReleaseAge": "3 days",
+  "internalChecksFilter": "strict",
+  "dependencyDashboard": {
+    "autoclose": true
+  },
+  "homebrew": {
+    "description": "Formulae move through the Bump workflow, sent by each app's release.",
+    "enabled": false
+  },
+  "packageRules": [
+    {
+      "description": "Patch, minor and digest updates merge by themselves once Test and Lint pass and the release is 3 days old. Majors stay as open PRs.",
+      "matchUpdateTypes": ["patch", "minor", "digest", "pin", "pinDigest"],
+      "automerge": true,
+      "automergeType": "pr"
+    },
+    {
+      "matchManagers": ["github-actions"],
+      "groupName": "GitHub Actions"
+    }
+  ],
+  "customManagers": [
+    {
+      "description": "Versions kept in a comment-tagged variable, such as gitleaks in lint.yml.",
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.github/workflows/.+\\.yml$/"],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>[a-z-]+) depName=(?<depName>\\S+)\\s+\\w+: \"?(?<currentValue>[^\"\\s]+)\"?"
+      ]
+    }
+  ]
+}

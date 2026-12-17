@@ -1,0 +1,7 @@
+# Tools for working on the tap (`just setup`).
+brew "actionlint"
+brew "gh"
+brew "gitleaks"
+brew "just"
+brew "shellcheck"
+brew "shfmt"

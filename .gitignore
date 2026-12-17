@@ -1,0 +1,7 @@
+# macOS
+.DS_Store
+
+# Builds never live in the tap: formulae download them.
+*.tar.gz
+*.zip
+*.bottle.*

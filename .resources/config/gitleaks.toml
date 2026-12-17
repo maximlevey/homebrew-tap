@@ -1,0 +1,4 @@
+# gitleaks settings: the default rules. Run by the pre-commit hook (when
+# gitleaks is installed) and by the Check workflow on every pull request.
+[extend]
+useDefault = true

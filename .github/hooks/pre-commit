@@ -1,0 +1,63 @@
+#!/bin/bash
+#
+# Refuses commits that could leak secrets or carry data. Installed with
+#   git config core.hooksPath .github/hooks
+# (`just setup` and `just hooks` set this).
+set -euo pipefail
+
+readonly MAX_BYTES=5242880 # 5 MB
+fail=0
+
+# Reports why a file can't be committed and marks the commit refused.
+bad() {
+  echo "pre-commit: $*" >&2
+  fail=1
+}
+
+#######################################
+# Checks one staged file.
+# Globals:
+#   fail, MAX_BYTES
+# Arguments:
+#   Path of the staged file, relative to the repo root.
+# Outputs:
+#   Writes each problem to STDERR.
+#######################################
+check_path() {
+  local path="$1"
+  local size
+  case "${path}" in
+    *.tar.gz | *.zip | *.bottle.*)
+      bad "${path} is a build; formulae download builds, the tap never holds them"
+      ;;
+    *.env | *secrets* | *credentials*)
+      bad "${path} looks like it holds secrets"
+      ;;
+  esac
+  size="$(git cat-file -s ":${path}" 2>/dev/null || echo 0)"
+  if ((size > MAX_BYTES)); then
+    bad "${path} is over 5 MB; data does not belong in Git"
+  fi
+}
+
+main() {
+  local path
+  while IFS= read -r -d '' path; do
+    check_path "${path}"
+  done < <(git diff --cached --name-only -z --diff-filter=ACMR)
+
+  if command -v gitleaks >/dev/null 2>&1; then
+    gitleaks git --pre-commit --staged --redact \
+      --config .resources/config/gitleaks.toml || fail=1
+  else
+    echo "pre-commit: gitleaks is not installed; skipping the secret scan" \
+      "(brew install gitleaks)" >&2
+  fi
+
+  if ((fail != 0)); then
+    echo "Commit refused. See README.md > Secrets." >&2
+    exit 1
+  fi
+}
+
+main "$@"
