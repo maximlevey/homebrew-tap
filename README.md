@@ -57,8 +57,9 @@ token in its own item (`setapp-cli`), loaded through the repository variable
 `OP_SERVICE_ACCOUNT_TOKEN`; the workflows load the tokens with
 `1password/load-secrets-action`. The references are written in this repo's
 workflows because Homebrew's tap-syntax actionlint rejects repository
-variables. A repository secret of the same name is used until
-`OP_SERVICE_ACCOUNT_TOKEN` is set.
+variables. There is no repository-secret fallback: without
+`OP_SERVICE_ACCOUNT_TOKEN` the workflows fail. The step sets
+`export-env: true`, which the action needs to pass the values to later steps.
 
 A pull request opened with the built-in `GITHUB_TOKEN` would not start the
 Test workflow, which is why Bump uses a personal token. Pull requests from

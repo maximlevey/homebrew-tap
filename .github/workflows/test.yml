@@ -76,6 +76,20 @@ jobs:
           ADDED_FORMULAE: ${{ steps.packages-detect.outputs.added_formulae }}
           DELETED_FORMULAE: ${{ steps.packages-detect.outputs.deleted_formulae }}
 
+      # test-bot ignores a failed install of a formula that already exists but has
+      # no bottle, which is every formula here, so install and test each again.
+      # From source: test-bot writes a bottle block for a bottle it never publishes.
+      - name: Install and test the changed formulae
+        if: steps.packages-detect.outputs.testing_formulae
+        env:
+          TESTING_FORMULAE: ${{ steps.packages-detect.outputs.testing_formulae }}
+        run: |
+          IFS=',' read -ra formulae <<<"${TESTING_FORMULAE}"
+          for formula in "${formulae[@]}"; do
+            brew reinstall --build-from-source --formula "${formula}"
+            brew test "${formula}"
+          done
+
       - run: |
           brew test-bot --only-casks \
             --testing-casks="$TESTING_CASKS" \

@@ -24,13 +24,14 @@ jobs:
     runs-on: ubuntu-latest
     env:
       OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
-      HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }} # fallback
       BRANCH: ${{ github.event.workflow_run.head_branch }}
       SHA: ${{ github.event.workflow_run.head_sha }}
     steps:
       - name: Load secrets from 1Password
-        if: env.OP_SERVICE_ACCOUNT_TOKEN != ''
         uses: 1password/load-secrets-action@v4
+        with:
+          # Off by default: without it the values stay in step outputs.
+          export-env: true
         env:
           HOMEBREW_TAP_TOKEN: op://Homelab/homebrew-tap/tap token/credential
 
