@@ -33,7 +33,7 @@ jobs:
           # Off by default: without it the values stay in step outputs.
           export-env: true
         env:
-          HOMEBREW_TAP_TOKEN: op://Homelab/homebrew-tap/tap token/credential
+          HOMEBREW_TAP_TOKEN: op://hbeufcjqxvpfsilyudpmau4a3u/kzowkm7bxtnwgp3ikorghh7xya/nrpu3k5wm6htibonxipt55vzhi
 
       - name: Merge when every check on the head has passed
         env:
